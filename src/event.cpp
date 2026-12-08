@@ -1200,8 +1200,10 @@ bool ListPickerController::inputEvent(const InputEvent* ev) {
  */
 class NumberPickerController : public WaitableController<int> {
 public:
-    NumberPickerController(int maxValue, int x, int y, int price = 0)
-        : maxValue(maxValue), x(x), y(y), num(0), price(price) {
+    NumberPickerController(int maxValue, int x, int y, int price = 0,
+                           int start = 0)
+        : maxValue(maxValue), x(x), y(y), num(start), price(price),
+          fresh(true) {
         value = 0;
     }
 
@@ -1226,6 +1228,7 @@ private:
     int x, y;
     int num;
     int price;
+    bool fresh;     // No key yet, so a digit replaces the starting number.
 };
 
 bool NumberPickerController::keyPressed(int key) {
@@ -1253,12 +1256,13 @@ bool NumberPickerController::keyPressed(int key) {
         break;
     default:
         if (key >= '0' && key <= '9') {
-            int n = num * 10 + key - '0';
+            int n = (fresh ? 0 : num * 10) + key - '0';
             num = (n <= maxValue) ? n : key - '0';
         } else
             return EventHandler::globalKeyHandler(key);
         break;
     }
+    fresh = false;
     draw();
     return true;
 }
@@ -1906,6 +1910,7 @@ int EventHandler::readInt(int maxlen)
         return chooseNumber(maxValue);
     }
     dialLimit = -1;
+    dialStart = 0;
 
     ReadStringController ctrl(maxlen, TEXT_AREA_X + c->col,
                                       TEXT_AREA_Y + c->line,
@@ -2269,6 +2274,7 @@ int EventHandler::chooseInline(TextView* view, const char* const* items,
  */
 int EventHandler::dialLimit = -1;
 int EventHandler::dialPrice = 0;
+int EventHandler::dialStart = 0;
 
 int EventHandler::chooseNumber(int maxValue)
 {
@@ -2282,9 +2288,11 @@ int EventHandler::chooseNumber(int maxValue)
         price = dialPrice;
     }
     dialLimit = -1;
+    int start = (dialStart < maxValue) ? dialStart : maxValue;
+    dialStart = 0;
 
     NumberPickerController ctrl(maxValue, TEXT_AREA_X + c->col,
-                                TEXT_AREA_Y + c->line, price);
+                                TEXT_AREA_Y + c->line, price, start);
     ctrl.draw();
     xu4.eventHandler->pushController(&ctrl);
     int n = ctrl.waitFor();
