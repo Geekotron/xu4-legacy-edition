@@ -120,6 +120,7 @@ void codexStart() {
     codexFree(&codex);
     gameSetViewMode(VIEW_NORMAL);
     c->stats->showAvatarOnly(false);
+    c->stats->update();
 }
 
 /**
