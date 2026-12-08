@@ -20,6 +20,7 @@
 #include "gamepad.h"
 #include "screen.h"
 #include "sound.h"
+#include "stats.h"
 #include "textview.h"
 #include "u4.h"
 #include "xu4.h"
@@ -2298,8 +2299,10 @@ int EventHandler::chooseNumber(int maxValue)
 }
 
 /*
- * Read a word by picking letters from a grid drawn in the message area.
- * The word is shown on its own line.  Returns an empty string if cancelled.
+ * Read a word by picking letters from a grid drawn over the party panel, so
+ * that the question stays in view in the message area.  The word is shown
+ * at the cursor, or on the next line if there is no room for it there.
+ * Returns an empty string if cancelled.
  */
 const char* EventHandler::readLetters(int maxlen)
 {
@@ -2307,30 +2310,36 @@ const char* EventHandler::readLetters(int maxlen)
         maxlen = TEXT_AREA_W - 1;
 
     const int cols = 7;
-    const int rows = (26 + cols - 1) / cols + 1;
 
-    // Reserve a line for the word and the grid lines.
-    for (int i = 0; i <= rows; ++i)
+    // The last cell is for the cursor.
+    if (c->col + maxlen + 1 > TEXT_AREA_W)
         screenCrLf();
-    int line = c->line - rows;
-    LetterGridController ctrl(maxlen, cols, NULL, 0, line - 1, 0, line);
+    const int col = c->col;
+    const int line = c->line;
+
+    // The grid position is relative to the message area, which is below
+    // the party panel.
+    LetterGridController ctrl(maxlen, cols, NULL, col, line,
+                              STATS_AREA_X - TEXT_AREA_X,
+                              STATS_AREA_Y + 1 - TEXT_AREA_Y);
 
     bool cursor = screenState()->cursorVisible;
     screenHideCursor();
 
+    c->stats->cover(true);
     ctrl.draw();
     ctrl.drawText();
     xu4.eventHandler->pushController(&ctrl);
     int status = ctrl.waitFor();
+    c->stats->cover(false);
 
     char* buf = xu4.eventHandler->readStringBuf;
     strcpy(buf, (status < 0) ? "" : ctrl.text().c_str());
 
-    ctrl.clear();
-    screenTextAt(TEXT_AREA_X, TEXT_AREA_Y + line - 1, "%-*s",
-                 TEXT_AREA_W, buf);
-    c->line = line - 1;
-    c->col = strlen(buf);
+    screenTextAt(TEXT_AREA_X + col, TEXT_AREA_Y + line, "%-*s",
+                 TEXT_AREA_W - col, buf);
+    c->line = line;
+    c->col = col + strlen(buf);
     screenShowCursor(cursor);
     return buf;
 }
