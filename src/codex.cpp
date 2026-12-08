@@ -311,7 +311,6 @@ ask_next:
         /* give them 3 tries to enter the correct virtue, then eject them! */
 
         codexImpureThoughts();
-        screenMessage("%s\n\n", codex->virtueQuestions[current].c_str());
         goto ask_next;
     }
 
